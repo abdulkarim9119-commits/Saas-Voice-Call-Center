@@ -57,3 +57,9 @@ Set `VOCALIS_STT_FALLBACK=pocketsphinx` to explicitly permit experimental Englis
 Run Ollama on a trusted machine accessible to the worker and load a chat model that supports structured outputs. Set both `VOCALIS_OLLAMA_URL` and `VOCALIS_OLLAMA_MODEL` for web and worker. Docker users must choose an endpoint reachable from inside the containers. A local process uses URLs such as `http://127.0.0.1:11434` when Ollama runs on the same host. `VOCALIS_OLLAMA_TIMEOUT` defaults to 90 seconds and `VOCALIS_OLLAMA_RETRIES` to one retry before a stream starts.
 
 Signed-in operators can inspect version, installed models, and configured model readiness at `GET /api/intelligence/health`. The worker sends bounded, redacted transcript excerpts to the configured endpoint and stores a schema-validated supplemental analysis. The authorized `POST /api/calls/{id}/intelligence/stream` returns NDJSON deltas and a validated terminal result. Its streamed preview is separate from the stored worker analysis. Enable worker enrichment only for a trusted endpoint approved for the recordings it will receive.
+
+## Repository handoff
+
+The source tree includes the [implementation matrix](IMPLEMENTATION_MATRIX.md) and all 30 synthetic recordings with their reference transcripts and SHA-256 manifest in `evaluation/audio/`. The repository can be cloned with Git for Windows after GitHub authentication. With a transfer bundle, run `git clone -b work .\VOCALIS-AI.bundle VOCALIS-AI` in PowerShell. A bundle clone initially points its origin at the bundle. Set origin to your private GitHub repository before publishing.
+
+SQLite tables are initialized by `vocalis/store.py`. The dependency, deployment, and data-retention requirements for unfinished functionality are tracked in the implementation matrix.

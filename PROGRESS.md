@@ -49,3 +49,7 @@ Continue with the ordered checklist in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Synthetic transcription benchmark | Implemented and Verified | 30 generated WAV files. Per-sample baseline scoring and blocked primary attempts are retained under evaluation. |
 | Faster-Whisper multilingual WER/CER | Blocked | Requires the approved base model files. Accuracy target remains unverified. |
 | Ollama provider | Implemented but Not Fully Verified | The HTTP protocol, JSON validation, scoped streaming, readiness, timeouts and retry behavior passed automated checks. Real inference requires a running configured model. |
+
+## Private repository transfer
+
+Preserved the original implementation and Git ancestry. Added the 30 WAV evaluation fixtures and their reference manifest after verifying the SHA-256 of every recording. The transfer check passed 16 automated tests with 85% Python line coverage. See the [implementation matrix](IMPLEMENTATION_MATRIX.md) for outstanding functionality and model-access blockers.

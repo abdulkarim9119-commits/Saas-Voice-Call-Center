@@ -4,3 +4,41 @@ __pycache__/
 .pytest_cache/
 .coverage
 .env
+
+# Local configuration, keys and credentials
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+service-account*.json
+
+# Application state, recordings and local exports
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.bak
+backups/
+exports/
+models/
+*.wav
+!evaluation/audio/*.wav
+
+# Build, test and development artifacts
+dist/
+build/
+*.egg-info/
+htmlcov/
+.coverage.*
+.ruff_cache/
+.mypy_cache/
+*.log
+*.bundle
+.DS_Store
+Thumbs.db
