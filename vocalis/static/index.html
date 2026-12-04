@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOCALIS AI | Operations</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<section id="signin" class="login" hidden>
+  <form id="login-form" class="card">
+    <div class="wordmark"><span class="logo">▥</span> VOCALIS <b>AI</b></div>
+    <h1 data-en="Sign in" data-ar="تسجيل الدخول">Sign in</h1>
+    <label>Email<input name="email" type="email" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Sign in</button>
+  </form>
+</section>
+<div id="workspace" hidden>
+  <aside>
+    <div class="wordmark"><span class="logo">▥</span> VOCALIS <b>AI</b></div>
+    <div id="org" class="org"></div>
+    <nav aria-label="Main">
+      <a href="#overview" data-en="Overview" data-ar="نظرة عامة">Overview</a>
+      <a href="#calls" data-en="Call recordings" data-ar="تسجيلات المكالمات">Call recordings</a>
+      <a href="#issues" data-en="Issue intelligence" data-ar="تحليل المشكلات">Issue intelligence</a>
+      <a href="#actions" data-en="Corrective actions" data-ar="الإجراءات التصحيحية">Corrective actions</a>
+    </nav>
+    <button id="logout">Sign out</button>
+  </aside>
+  <main>
+    <header><span data-en="Operations workspace" data-ar="مساحة العمليات">Operations workspace</span><div class="toolbar"><button id="language">العربية</button><button id="theme" aria-pressed="false">Dark mode</button></div></header>
+    <div class="content">
+      <section id="overview">
+        <div class="section-head"><div><h1 data-en="Operations overview" data-ar="نظرة عامة على العمليات">Operations overview</h1><p id="updated" class="muted"></p></div>
+          <div class="toolbar">
+            <label class="sr-only" for="days">Date range</label>
+            <select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="183">Last 6 months</option></select>
+            <a class="primary button" href="#upload" data-en="Upload recording" data-ar="رفع تسجيل">Upload recording</a>
+          </div>
+        </div>
+        <div id="metrics" class="metrics"></div>
+        <div class="panels">
+          <article class="card"><h2 data-en="Call volume" data-ar="حجم المكالمات">Call volume</h2><div id="trend"></div></article>
+          <article class="card"><h2 data-en="Primary issues" data-ar="المشكلات الرئيسية">Primary issues</h2><div id="categories"></div></article>
+        </div>
+      </section>
+      <section id="calls" class="card">
+        <div class="section-head"><h2 data-en="Recent calls" data-ar="المكالمات الأخيرة">Recent calls</h2><div class="toolbar">
+          <a class="button" href="/api/reports/csv">CSV</a><a class="button" href="/api/reports/xlsx">Excel</a><a class="button" href="/api/reports/pdf">PDF</a>
+        </div></div>
+        <label for="search" class="sr-only">Filter displayed calls</label><input type="search" id="search" placeholder="Filter recent calls">
+        <div class="table-wrap"><table><thead><tr><th>Recording</th><th>Received (UTC)</th><th>Primary issue</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div>
+      </section>
+      <section id="upload" class="card">
+        <h2 data-en="Upload an authorized recording" data-ar="رفع تسجيل مصرح به">Upload an authorized recording</h2>
+        <form id="upload-form">
+          <label>WAV recording, up to 20 MiB and 5 minutes<input type="file" name="audio" accept=".wav,audio/wav" required></label>
+          <label class="check"><input type="checkbox" name="authorized" value="true" required> I have permission to process this recording.</label>
+          <button class="primary">Queue recording</button>
+        </form>
+      </section>
+      <section id="issues" class="card"><h2 data-en="Issue intelligence" data-ar="تحليل المشكلات">Issue intelligence</h2><div id="hypotheses"></div>
+        <details><summary>Compare solutions</summary>
+          <p class="muted">Enter your estimates from 0 to 100. Higher scores are preferred for all criteria.</p>
+          <form id="compare-form"><div id="compare-fields" class="table-wrap"></div>
+            <button class="primary">Rank alternatives</button>
+          </form>
+          <ol id="ranking" aria-live="polite"></ol>
+        </details>
+      </section>
+      <section id="actions" class="card">
+        <h2 data-en="Corrective actions" data-ar="الإجراءات التصحيحية">Corrective actions</h2>
+        <div id="action-list"></div>
+        <details><summary>New action</summary>
+          <form id="action-form" class="action-form">
+            <label>Issue<input name="issue" maxlength="100" required></label>
+            <label>Owner<input name="owner" maxlength="100" required></label>
+            <label>Due date<input name="due" type="date" required></label>
+            <label>Description<input name="description" maxlength="500" required></label>
+            <button class="primary">Create action</button>
+          </form>
+        </details>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="call-dialog"><div class="section-head"><h2 id="call-title">Call report</h2><form method="dialog"><button>Close</button></form></div><div id="call-report"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

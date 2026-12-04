@@ -1,0 +1,34 @@
+name: vocalis
+services:
+  web:
+    image: vocalis-local
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:${VOCALIS_PORT:-3000}:8000"
+    environment:
+      VOCALIS_SECURE_COOKIE: "${VOCALIS_SECURE_COOKIE:-0}"
+    volumes:
+      - vocalis_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  worker:
+    image: vocalis-local
+    pull_policy: never
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["python", "-m", "vocalis.worker"]
+    volumes:
+      - vocalis_data:/data
+  test:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+volumes:
+  vocalis_data:
