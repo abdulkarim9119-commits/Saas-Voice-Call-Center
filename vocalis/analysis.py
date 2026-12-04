@@ -24,7 +24,14 @@ def contains(text, terms):
 
 
 def analyze(segments):
-    clean = [{**segment, "text": redact(segment["text"])} for segment in segments]
+    clean = []
+    for segment in segments:
+        text = redact(segment["text"])
+        output = {**segment, "text": text}
+        if segment["text"] != text:
+            # Exact word tokens could reconstruct personal data removed from the text.
+            output.pop("words", None)
+        clean.append(output)
     issue_evidence = []
     sentiment = []
     for index, segment in enumerate(clean):

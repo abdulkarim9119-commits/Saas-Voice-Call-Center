@@ -14,3 +14,9 @@ erDiagram
 ```
 
 The overview displays bounded trends and categories from one snapshot. Pending processing triggers a periodic refresh while the tab is visible. A refresh failure retains the last successful dashboard. Tables provide the same call evidence on desktop and mobile.
+
+## Speech and call intelligence
+
+The worker normalizes tenant audio into 16 kHz mono PCM and calls the selected speech provider. Faster-Whisper reads a provisioned model from local storage and supplies language detection and confidence metadata. The expressly enabled experimental provider supports English audio while model weights are unavailable.
+
+Deterministic analysis keeps report and dashboard behavior consistent. Configured Ollama enrichment receives bounded, redacted transcript segments and adds a validated analysis with evidence indexes. The tenant-scoped streaming endpoint emits incremental NDJSON and a final validated result. If enrichment fails, the worker retains the transcript and rule-based report.

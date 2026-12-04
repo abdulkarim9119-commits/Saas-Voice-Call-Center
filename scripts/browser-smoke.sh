@@ -6,6 +6,7 @@ VOCALIS_DATA=$(mktemp -d /tmp/vocalis-browser.XXXXXX)
 export VOCALIS_BROWSER_PASSWORD
 VOCALIS_BROWSER_PASSWORD=$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(24))')
 export VOCALIS_CHROMIUM=${VOCALIS_CHROMIUM:-/usr/bin/chromium}
+export VOCALIS_STT_PROVIDER=${VOCALIS_STT_PROVIDER:-pocketsphinx}
 port=${VOCALIS_BROWSER_PORT:-3041}
 export VOCALIS_BROWSER_URL=http://127.0.0.1:$port
 .venv/bin/python - <<'PY'

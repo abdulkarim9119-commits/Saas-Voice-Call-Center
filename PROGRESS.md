@@ -39,3 +39,13 @@ Sign-in; operations overview; recent calls and upload; call report dialog; issue
 - `GET /api/reports/{format}` with CSV, XLSX and PDF
 
 Continue with the ordered checklist in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## V0.2 additions
+
+| Requirement | Status | Evidence or remaining work |
+| --- | --- | --- |
+| Faster-Whisper provider and model selection | Implemented but Not Fully Verified | Offline model loading, hardware inspection, CPU INT8, CUDA configuration, VAD and multilingual decoding are wired. The base weight download was blocked by the environment proxy. |
+| Upload and review | Implemented and Verified | Batch uploads, source-format normalization and long-audio input, preserved existing reports, documented confidence and experimental provider labels. |
+| Synthetic transcription benchmark | Implemented and Verified | 30 generated WAV files. Per-sample baseline scoring and blocked primary attempts are retained under evaluation. |
+| Faster-Whisper multilingual WER/CER | Blocked | Requires the approved base model files. Accuracy target remains unverified. |
+| Ollama provider | Implemented but Not Fully Verified | The HTTP protocol, JSON validation, scoped streaming, readiness, timeouts and retry behavior passed automated checks. Real inference requires a running configured model. |

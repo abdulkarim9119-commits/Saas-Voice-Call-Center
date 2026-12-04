@@ -8,3 +8,5 @@ header{min-height:64px;border-bottom:1px solid var(--line);background:var(--pane
 input,select{min-inline-size:0;max-inline-size:100%}
 .section-head,.card{position:relative}
 .sr-only{inset-inline-start:0;inset-block-start:0}
+
+#notice{pointer-events:none}

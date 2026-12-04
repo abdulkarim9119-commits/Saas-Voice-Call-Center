@@ -1,13 +1,19 @@
 name: vocalis
+x-ollama: &ollama
+  VOCALIS_OLLAMA_URL: "${VOCALIS_OLLAMA_URL:-}"
+  VOCALIS_OLLAMA_MODEL: "${VOCALIS_OLLAMA_MODEL:-}"
+  VOCALIS_OLLAMA_TIMEOUT: "${VOCALIS_OLLAMA_TIMEOUT:-90}"
+  VOCALIS_OLLAMA_RETRIES: "${VOCALIS_OLLAMA_RETRIES:-1}"
 services:
   web:
-    image: vocalis-local
+    image: ${VOCALIS_IMAGE:-vocalis-local}
     build:
       context: .
       target: runtime
     ports:
       - "127.0.0.1:${VOCALIS_PORT:-3000}:8000"
     environment:
+      <<: *ollama
       VOCALIS_SECURE_COOKIE: "${VOCALIS_SECURE_COOKIE:-0}"
     volumes:
       - vocalis_data:/data
@@ -17,12 +23,23 @@ services:
       timeout: 3s
       retries: 10
   worker:
-    image: vocalis-local
+    image: ${VOCALIS_IMAGE:-vocalis-local}
     pull_policy: never
     depends_on:
       web:
         condition: service_healthy
     command: ["python", "-m", "vocalis.worker"]
+    environment:
+      <<: *ollama
+      VOCALIS_STT_PROVIDER: "${VOCALIS_STT_PROVIDER:-faster-whisper}"
+      VOCALIS_STT_FALLBACK: "${VOCALIS_STT_FALLBACK:-}"
+      VOCALIS_STT_MODEL: "${VOCALIS_STT_MODEL:-auto}"
+      VOCALIS_STT_DEVICE: "${VOCALIS_STT_DEVICE:-auto}"
+      VOCALIS_STT_MULTILINGUAL: "${VOCALIS_STT_MULTILINGUAL:-1}"
+      VOCALIS_STT_BATCH_SIZE: "${VOCALIS_STT_BATCH_SIZE:-}"
+      VOCALIS_STT_DENOISE: "${VOCALIS_STT_DENOISE:-0}"
+      VOCALIS_STT_CACHE: /data/models/whisper
+      VOCALIS_STT_MODEL_PATH: "${VOCALIS_STT_MODEL_PATH:-}"
     volumes:
       - vocalis_data:/data
   test:

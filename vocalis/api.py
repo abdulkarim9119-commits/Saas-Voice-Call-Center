@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import time
+import tempfile
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date
@@ -12,7 +13,7 @@ from typing import Annotated
 from pathlib import Path
 
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 from pydantic import BaseModel, Field
@@ -20,7 +21,9 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 from .analysis import SOLUTION_WEIGHTS, TAXONOMY, rank_solutions, root_cause
+from .ollama import OllamaError, configured_ollama
 from .store import db, initialize, password_hash, recording
+from .transcription import MAX_UPLOAD_BYTES
 
 
 @asynccontextmanager
@@ -150,39 +153,49 @@ def upload(audio: UploadFile = File(...), authorized: bool = Form(False), user=D
     if not authorized:
         raise HTTPException(422, "Confirm authorization before uploading.")
 
-    maximum = 20 * 1024 * 1024
-    if audio.size is not None and audio.size > maximum:
-        raise HTTPException(413, "The WAV recording exceeds 20 MiB.")
-    payload = audio.file.read(maximum + 1)
-    if len(payload) > maximum:
-        raise HTTPException(413, "The WAV recording exceeds 20 MiB.")
-    if payload[:4] != b"RIFF" or payload[8:12] != b"WAVE":
+    if audio.size is not None and audio.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "The WAV recording exceeds 128 MiB.")
+    header = audio.file.read(12)
+    if header[:4] != b"RIFF" or header[8:12] != b"WAVE":
         raise HTTPException(415, "Upload a RIFF WAV recording.")
-    checksum = hashlib.sha256(payload).hexdigest()
+    checksum = hashlib.sha256(header)
+    size = len(header)
     call = uuid.uuid4().hex
     label = (audio.filename or "Recording").replace("\\", "/").rsplit("/", 1)[-1][:180]
     path = recording(user["org"], call)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    staged_path = None
     try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
+            staged_path = Path(staged.name)
+            staged.write(header)
+            while chunk := audio.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "The WAV recording exceeds 128 MiB.")
+                checksum.update(chunk)
+                staged.write(chunk)
+        value = checksum.hexdigest()
         with db() as connection:
             connection.execute("BEGIN IMMEDIATE")
             previous = connection.execute(
-                "SELECT id,status FROM calls WHERE org=? AND digest=?", (user["org"], checksum),
+                "SELECT id,status FROM calls WHERE org=? AND digest=?", (user["org"], value),
             ).fetchone()
             if previous:
                 return {**dict(previous), "duplicate": True}
-            with path.open("xb") as target:
-                path.chmod(0o600)
-                target.write(payload)
+            staged_path.rename(path)
             connection.execute(
                 """INSERT INTO calls(id,org,label,digest,created,status)
                    VALUES (?,?,?,?,CURRENT_TIMESTAMP,'Queued')""",
-                (call, user["org"], label, checksum),
+                (call, user["org"], label, value),
             )
             audit(connection, user, "call.uploaded_with_authorization", call)
     except Exception:
         path.unlink(missing_ok=True)
         raise
+    finally:
+        if staged_path is not None:
+            staged_path.unlink(missing_ok=True)
     return {"id": call, "status": "Queued", "duplicate": False}
 
 
@@ -209,6 +222,45 @@ def detail(call: str, user=Depends(identity)):
         "executions": [dict(item) for item in history],
         "revisions": [dict(item) for item in revisions],
     }
+
+
+def intelligence_provider():
+    try:
+        return configured_ollama()
+    except ValueError as error:
+        raise HTTPException(503, "Ollama configuration is invalid.") from error
+
+
+@app.get("/api/intelligence/health")
+def intelligence_health(user=Depends(identity)):
+    engine = intelligence_provider()
+    if engine is None:
+        return {"status": "disabled"}
+    try:
+        return engine.health()
+    except OllamaError as error:
+        raise HTTPException(503, "The configured Ollama service could not be reached or checked.") from error
+
+
+@app.post("/api/calls/{call}/intelligence/stream")
+def intelligence_stream(call: str, user=Depends(identity)):
+    with db() as connection:
+        report = call_record(connection, user, call)["report"]
+        if report is None:
+            raise HTTPException(409, "Process the call before starting intelligence analysis.")
+    engine = intelligence_provider()
+    if engine is None:
+        raise HTTPException(503, "Ollama is not configured.")
+    segments = json.loads(report)["segments"]
+
+    def events():
+        try:
+            for event in engine.stream_analysis(segments):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except OllamaError:
+            yield json.dumps({"type": "error", "message": "Ollama analysis could not complete."}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @app.post("/api/calls/{call}/review", status_code=201)

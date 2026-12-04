@@ -36,6 +36,14 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as playwright
     page.get_by_role("button", name="Save review").click()
     expect(page.get_by_role("heading", name="Human review history")).to_be_visible()
     page.get_by_role("button", name="Close", exact=True).click()
+    bad = Path(directory) / "not-a-recording.wav"
+    bad.write_text("unrecognized recording")
+    page.locator("#upload-form input[type=file]").set_input_files([wav, bad])
+    page.locator("#upload-form input[type=checkbox]").check()
+    page.get_by_role("button", name="Queue recording").click()
+    expect(page.locator("#notice")).to_contain_text("1 previously uploaded")
+    expect(page.locator("#notice")).to_contain_text("not-a-recording.wav")
+
     with page.expect_download() as exported:
         page.get_by_role("link", name="Excel", exact=True).click()
     assert exported.value.suggested_filename == "vocalis-calls.xlsx"

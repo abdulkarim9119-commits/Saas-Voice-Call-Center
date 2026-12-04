@@ -1,17 +1,15 @@
 import json
 import logging
 import os
-import subprocess
 import tempfile
 import time
 import uuid
-import wave
 from contextlib import contextmanager
 
-from pocketsphinx import Decoder
-
 from .analysis import analyze
+from .ollama import OllamaError, configured_ollama
 from .store import db, initialize, recording
+from .transcription import ModelUnavailable, NoSpeech, normalize_audio, provider
 
 log = logging.getLogger(__name__)
 
@@ -36,27 +34,17 @@ def stage(call, name, engine):
             )
 
 
-def transcribe(path):
-    with wave.open(path, "rb") as audio:
-        samples = audio.readframes(audio.getnframes())
-        duration = audio.getnframes() / audio.getframerate()
-    if not 0.2 <= duration <= 300:
-        raise ValueError("Recording duration must be between 0.2 and 300 seconds.")
-    decoder = Decoder(samprate=16000, loglevel="ERROR")
-    decoder.start_utt()
-    decoder.process_raw(samples, False, True)
-    decoder.end_utt()
-    words = [word for word in decoder.seg() or [] if word.word[0] not in "<["]
-    segments = []
-    for offset in range(0, len(words), 12):
-        group = words[offset:offset + 12]
-        segments.append({"start": group[0].start_frame / 100,
-                         "end": min(duration, (group[-1].end_frame + 1) / 100),
-                         "text": " ".join(word.word.split("(")[0] for word in group),
-                         "speaker": None})
-    if not segments:
-        raise ValueError("No intelligible speech was recognized.")
-    return duration, segments
+def enrich(call, report):
+    try:
+        ollama = configured_ollama()
+        if ollama is None:
+            return
+        with stage(call, "Intelligence", "Ollama " + ollama.config.model):
+            result = ollama.analyze(report["segments"])
+        report["intelligence"] = {"status": "completed", "model": ollama.config.model, **result}
+    except (OllamaError, ValueError) as error:
+        log.warning("Ollama analysis for %s could not complete: %s", call, error)
+        report["intelligence"] = {"status": "unavailable"}
 
 
 def run_one():
@@ -73,29 +61,41 @@ def run_one():
         with tempfile.TemporaryDirectory() as temporary:
             normalized = os.path.join(temporary, "normalized.wav")
             with stage(call, "Normalization", "FFmpeg"):
-                subprocess.run(
-                    ["ffmpeg", "-nostdin", "-v", "error", "-f", "wav", "-i", str(recording(org, call)),
-                     "-t", "301", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", normalized],
-                    check=True, capture_output=True, timeout=60,
+                duration = normalize_audio(
+                    recording(org, call), normalized,
+                    denoise=os.getenv("VOCALIS_STT_DENOISE", "0") == "1",
                 )
-            with stage(call, "Transcription", "PocketSphinx English"):
-                duration, segments = transcribe(normalized)
+            with stage(call, "Transcription", "Speech provider selection"):
+                engine = provider()
+            with stage(call, "Recognition", engine.label):
+                transcript = engine.transcribe(normalized, duration)
         with db() as connection:
             connection.execute("UPDATE calls SET status='Analyzing' WHERE id=?", (call,))
         with stage(call, "Analysis", "rules-v1"):
-            report = analyze(segments)
-            report["language"] = "en (recognizer configuration)"
+            report = analyze(transcript.segments)
+            report["language"] = transcript.language
+            report["transcription"] = {
+                "provider": transcript.provider, "model": transcript.model, "device": transcript.device,
+                "language_probability": transcript.language_probability, "languages": transcript.languages,
+                "review_reasons": transcript.review_reasons,
+            }
+        enrich(call, report)
         with db() as connection:
             connection.execute(
                 "UPDATE calls SET status='Human Review Required',report=?,duration=?,error=NULL WHERE id=?",
                 (json.dumps(report), duration, call),
             )
-    except Exception:
+    except Exception as error:
         log.exception("Processing failed for call %s", call)
+        message = "Audio processing failed. Check worker logs before retrying."
+        if isinstance(error, ModelUnavailable):
+            message = "The configured transcription model is unavailable. Provision it and retry."
+        elif isinstance(error, NoSpeech):
+            message = "No intelligible speech was recognized. Review the source audio before retrying."
         with db() as connection:
             connection.execute(
                 "UPDATE calls SET status='Failed',error=? WHERE id=?",
-                ("Audio processing failed. Check worker logs before retrying.", call),
+                (message, call),
             )
     return True
 

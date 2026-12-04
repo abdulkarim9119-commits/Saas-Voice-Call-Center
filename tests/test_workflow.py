@@ -15,6 +15,9 @@ from vocalis.worker import run_one
 @pytest.fixture
 def accounts(monkeypatch, tmp_path):
     monkeypatch.setenv("VOCALIS_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("VOCALIS_STT_PROVIDER", "pocketsphinx")
+    monkeypatch.delenv("VOCALIS_OLLAMA_URL", raising=False)
+    monkeypatch.delenv("VOCALIS_OLLAMA_MODEL", raising=False)
     for name in ("first", "second"):
         create_admin(name, f"{name}@example.test", "test-only-password")
     with TestClient(app) as first, TestClient(app) as second:

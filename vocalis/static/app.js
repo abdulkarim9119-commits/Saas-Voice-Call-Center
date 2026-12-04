@@ -186,12 +186,31 @@ async function showCall(id) {
         item.append(seek);
       }
       item.append(node("span", " " + segment.text));
+      if (segment.low_confidence) item.append(node("span", "Review segment", "pill"));
       for (const tone of report.sentiment.filter((entry) => entry.segment === index)) {
         item.append(node("span", tone.label, "pill"));
       }
       evidence.append(item);
     });
     target.append(evidence);
+    if (report.transcription) {
+      const transcription = report.transcription;
+      target.append(node("h3", "Speech recognition"),
+                    node("p", transcription.provider + " · " + transcription.model + " · " + report.language));
+      for (const reason of transcription.review_reasons) target.append(node("p", reason, "muted"));
+    }
+    if (report.intelligence?.status === "completed") {
+      const analysis = report.intelligence;
+      target.append(node("h3", "Ollama analysis · " + analysis.model),
+                    node("p", analysis.summary), node("p", analysis.primary_intent),
+                    node("p", "Sentiment: " + analysis.sentiment));
+      if (analysis.evidence_segments.length) {
+        target.append(node("p", "Transcript segments: " +
+          analysis.evidence_segments.map((index) => index + 1).join(", "), "muted"));
+      }
+    } else if (report.intelligence?.status === "unavailable") {
+      target.append(node("p", "Ollama analysis unavailable.", "muted"));
+    }
     if (call.revisions.length) {
       target.append(node("h3", "Human review history"));
       for (const revision of call.revisions) {
@@ -326,10 +345,31 @@ bindForm("login-form", async (fields, form) => {
   await enter();
 });
 bindForm("upload-form", async (fields, form) => {
-  const call = await api("/calls", {method: "POST", body: fields});
-  form.reset();
-  await Promise.all([refresh(), showCall(call.id)]);
-  notify(call.duplicate ? "This recording was previously uploaded." : "Recording queued.");
+  const files = fields.getAll("audio");
+  if (files.length > 10) throw new Error("Select up to 10 recordings per batch.");
+  const jobs = [];
+  const failures = [];
+  for (const file of files) {
+    const upload = new FormData();
+    upload.set("audio", file);
+    upload.set("authorized", fields.get("authorized"));
+    try {
+      jobs.push(await api("/calls", {method: "POST", body: upload}));
+    } catch (error) {
+      failures.push(file.name + ": " + error.message);
+    }
+  }
+  if (!failures.length) form.reset();
+  if (jobs.length) {
+    await refresh();
+    if (files.length === 1) await showCall(jobs[0].id);
+  }
+  const duplicateCount = jobs.filter((job) => job.duplicate).length;
+  notify([
+    jobs.length - duplicateCount + " queued",
+    duplicateCount + " previously uploaded",
+    ...failures,
+  ].join(" · "));
 });
 bindForm("compare-form", async (fields) => {
   const criteria = Object.keys(snapshot.solution_weights);

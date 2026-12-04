@@ -15,4 +15,13 @@ VOCALIS_PORT=3042 docker compose up --no-build -d --wait web worker
 
 ## AI providers
 
-The built-in offline recognizer is PocketSphinx with its packaged English model. FFmpeg normalizes input to mono 16 kHz PCM. Analysis uses deterministic transcript rules and explicitly requests human review. There are no external provider bindings or external audio transfers. Planned local and cloud provider integrations, model-specific evaluation, and credential handling are tracked in KNOWN_ISSUES.md.
+Faster-Whisper is the default recognizer. Compose mounts the existing application volume both for call persistence and for offline model weights. To provision the base model within that volume:
+
+```bash
+docker compose run --rm --no-deps -e HF_HUB_DISABLE_XET=1 \
+  worker python -m vocalis.transcription fetch --model base
+```
+
+A managed network may require allowing Hugging Face and its model file transfer host. Models of 1,000 MiB or more are deliberately excluded from automatic selection and require an explicit fetch flag. In the managed CPU deployment, use `VOCALIS_STT_FALLBACK=pocketsphinx` only if experimental English inference is acceptable while the cache is being provisioned. The deployment stays on the original application data volume.
+
+Set the Ollama URL and model in the web and worker environment. With a populated local server, check the authenticated health endpoint and submit a synthetic call. A model outage leaves the base transcript and deterministic report available. See [configuration](README.md#v02-ollama-intelligence) and [evaluation](evaluation/README.md).

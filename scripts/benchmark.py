@@ -28,6 +28,9 @@ with tempfile.TemporaryDirectory() as folder:
         assert run_one()
         elapsed = time.perf_counter() - start
         report = client.get(f"/api/calls/{call['id']}").json()
+        if not report["report"]:
+            raise RuntimeError(report["error"])
+        print(report["report"]["transcription"])
         recognized = " ".join(segment["text"] for segment in report["report"]["segments"])
         previous = list(range(len(recognized.split()) + 1))
         for i, word in enumerate(reference.split(), start=1):
